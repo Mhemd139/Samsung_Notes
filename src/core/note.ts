@@ -1,6 +1,5 @@
-import { unzipSync } from "fflate";
 import { viewBox } from "./svg.js";
-import { readZipAttachment } from "./zip.js";
+import { readSmallEntry, readZipAttachment } from "./zip.js";
 
 export interface TextSpan {
   object_type: string;
@@ -77,9 +76,10 @@ const END_TAG_CREATED_US = 46;
 const U64_BYTES = 8;
 const EARLIEST_DATE_MS = Date.UTC(2000, 0, 1);
 const ONE_DAY_MS = 86_400_000;
+const MAX_END_TAG_BYTES = 4096;
 
 function endTagDates(bytes: Uint8Array): { createdMs: number; modifiedMs: number } | undefined {
-  const tag = unzipSync(bytes, { filter: (file) => file.name === END_TAG })[END_TAG];
+  const tag = readSmallEntry(bytes, END_TAG, MAX_END_TAG_BYTES);
   if (!tag || tag.length < END_TAG_CREATED_US + U64_BYTES) return undefined;
   const view = new DataView(tag.buffer, tag.byteOffset, tag.byteLength);
   const ms = (at: number) => Math.round(Number(view.getBigUint64(at, true)) / 1000);
@@ -113,7 +113,9 @@ export function readPageSvg(session: NoteSession, pageIndex: number): RenderedPa
   const { document, layout } = session.inspection() as Inspection;
   const { note_text, media_manifest } = document.metadata;
   const page = document.pages[layout.pages[pageIndex]!.source_page_index];
-  const paper = (page?.background?.pdf_paper ?? []).map((record) => placePaper(record, media_manifest?.entries ?? []));
+  const records = page?.background?.pdf_paper ?? [];
+  if (records.length > MAX_PAPERS_PER_PAGE) throw new Error(`This page has ${records.length} PDF pages under it, more than a real note has.`);
+  const paper = records.map((record) => placePaper(record, media_manifest?.entries ?? []));
   if (paper.length || note_text?.text?.trim() || note_text?.object_spans?.length) return { svg, paper };
   return { svg, inkBottom: page?.content_bbox?.y_max, paper };
 }
@@ -137,11 +139,17 @@ export async function drawPaper(page: RenderedPage, sdocx: Uint8Array, pixelWidt
   return svg;
 }
 
+const MAX_PAPERS_PER_PAGE = 32;
 const PAPER = /^\s*<svg\b[^>]*>\s*<rect\b[^>]*\/>/;
 
 function placePaper(record: PdfPaper, media: { bind_id: number; file_name: string }[]): PaperPlacement {
   const file = media.find((entry) => entry.bind_id === record.media_id)?.file_name;
   if (!file) throw new Error(`The note's PDF (media ${record.media_id}) is missing from its file list.`);
   const [left, top, right, bottom] = Object.values(record.rectangle)[0]!;
-  return { file, pageIndex: record.page_index, x: left, y: top, width: right - left, height: bottom - top };
+  const placement = { file, pageIndex: record.page_index, x: left, y: top, width: right - left, height: bottom - top };
+  const { x, y, width, height, pageIndex } = placement;
+  if (![x, y, width, height, pageIndex].every(Number.isFinite) || width <= 0 || height <= 0 || pageIndex < 0) {
+    throw new Error("The note's PDF page has an invalid position.");
+  }
+  return placement;
 }

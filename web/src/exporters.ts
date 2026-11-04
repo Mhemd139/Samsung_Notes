@@ -3,6 +3,7 @@ import { cleanName } from "../../src/core/fileName";
 import { noteMarkdown } from "../../src/core/markdown";
 import { buildPdf, type PdfImage } from "../../src/core/pdfWriter";
 import { sheetBands, viewBox, withBand } from "../../src/core/svg";
+import { isRunnable } from "./fileTypes";
 import { blobOf, openNote, type LibraryNote, type OpenNote } from "./library";
 import { svgToJpeg } from "./raster";
 import { displayName } from "./text-view";
@@ -81,7 +82,7 @@ async function noteEntries(note: LibraryNote, folder: string): Promise<Entry[]> 
   const open = await openNote(note);
   try {
     const names = new Set<string>();
-    const files = note.attachments.map(({ name }) => ({ name, path: `${FILES_DIR}/${attachmentFileName(name, names)}` }));
+    const files = note.attachments.filter(({ name }) => !isRunnable(name)).map(({ name }) => ({ name, path: `${FILES_DIR}/${attachmentFileName(name, names)}` }));
     const pdf = open.pageCount ? `${folder}.pdf` : undefined;
     const entries: Entry[] = [
       { path: `${folder}/${folder}.md`, data: encoder.encode(noteMarkdown({ ...note, pdf, files })), compress: true },

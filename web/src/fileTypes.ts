@@ -6,4 +6,7 @@ const extension = (name: string): string => name.slice(name.lastIndexOf(".") + 1
 export const imageType = (name: string): string | undefined => IMAGE_TYPES[extension(name)];
 export const audioType = (name: string): string | undefined => AUDIO_TYPES[extension(name)];
 export const isPdf = (name: string): boolean => extension(name) === "pdf";
+// Samsung Notes never attaches programs or scripts, so one inside a note came from a crafted file and isn't exported.
+const RUNNABLE = new Set(["exe", "msi", "msix", "appx", "bat", "cmd", "com", "scr", "pif", "cpl", "dll", "lnk", "url", "hta", "js", "jse", "vbs", "vbe", "wsf", "wsh", "ps1", "psm1", "reg", "jar", "html", "htm", "svg", "app", "dmg", "pkg", "sh", "command", "desktop", "apk"]);
+export const isRunnable = (name: string): boolean => RUNNABLE.has(extension(name));
 export const mimeType = (name: string): string => imageType(name) ?? audioType(name) ?? (isPdf(name) ? "application/pdf" : "application/octet-stream");

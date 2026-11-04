@@ -12,20 +12,27 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - name: Check the tag matches package.json and manifest.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$(node -p "require('./manifest.json').version")" = "$version"
+          case "${GITHUB_REF_NAME#v}" in "$version" | "$version"-*) ;; *) echo "Tag $GITHUB_REF_NAME doesn't match version $version" >&2; exit 1 ;; esac
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run pack:mcpb
       - run: cp samsung-notes-mcp-*.mcpb samsung-notes-mcp.mcpb
-      - uses: actions/attest@v4
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: samsung-notes-mcp.mcpb
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
@@ -33,7 +40,7 @@ jobs:
             samsung-notes-mcp-*.mcpb
 
   # Trusted publishing: npm and the MCP Registry trust this job through GitHub's OIDC token, so no secrets are stored.
-  # Every tool it runs is pinned, and the registry's publisher is checked against its published checksum.
+  # Every action (by commit) and tool it runs is pinned, and the registry's publisher is checked against its published checksum.
   publish:
     needs: release
     if: ${{ !contains(github.ref_name, '-') }}
@@ -45,13 +52,15 @@ jobs:
       MCP_PUBLISHER_VERSION: v1.8.1
       MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@11.21.0
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm publish
       # npm takes a few minutes to serve a new version, and the registry rejects versions npm doesn't serve yet.
       - name: Wait until npm serves the new version

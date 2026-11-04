@@ -33,4 +33,4 @@ body:
     id: overview
     attributes:
       label: Claude connector only
-      description: Ask Claude “Run notes_overview and show me its problems section”, then paste that part. It lists counts and errors, not what your notes say.
+      description: Ask Claude “Run notes_overview and show me its problems section”, then paste that part. It lists counts and errors, but an error can name a note or a folder path: remove anything private before posting, because issues are public.

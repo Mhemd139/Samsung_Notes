@@ -7,6 +7,7 @@ export const IMAGE_WIDTH = 1200;
 export const MAX_IMAGE_BYTES = 600_000;
 export const MAX_IMAGE_EDGE = 1568;
 const MAX_PASS_THROUGH_EDGE = 2000;
+const MAX_SOURCE_PIXELS = 260_000_000;
 const MAX_SINGLE_PART_ATTACHMENT_RATIO = 2.5;
 const JPEG_QUALITY = 80;
 const SHRINK_STEP = 0.8;
@@ -84,6 +85,10 @@ export function imageForClaude(
   const overEdgeLimit = stored !== undefined && Math.max(stored.width, stored.height) > MAX_PASS_THROUGH_EDGE;
   if (parts === 1 && bytes.length <= maxBytes && orientation === 1 && !overEdgeLimit) return { data: bytes, mimeType };
   if (!stored) throw new NoteError(`This image is too large to send (${(bytes.length / 1e6).toFixed(1)} MB).`);
+  // Decoding allocates what the header claims, and a failed native allocation would end the server.
+  if (!stored.width || !stored.height || stored.width * stored.height > MAX_SOURCE_PIXELS) {
+    throw new NoteError(`This image can't be opened: its header says ${stored.width}×${stored.height} pixels.`);
+  }
   const { svg, width, height } = uprightSvg(bytes, mimeType, stored, orientation, part ?? 1, parts);
   const longEdge = Math.max(width, height);
   const minEdge = Math.min(MIN_IMAGE_EDGE, longEdge);

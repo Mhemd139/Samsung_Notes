@@ -20,19 +20,29 @@ const NOTE_ENTRY = "note.note";
 export async function sortFiles(files: File[]): Promise<Intake> {
   const intake: Intake = { notes: [], problems: [] };
   for (const file of files) {
-    if (!(await startsWithZip(file))) {
-      intake.problems.push({ name: file.name, reason: OLD_FORMAT.test(file.name) ? "oldFormat" : "notNote" });
-      continue;
+    try {
+      await sortFile(file, intake);
+    } catch (error) {
+      console.error(`Couldn't read ${file.name}`, error);
+      intake.problems.push({ name: file.name, reason: "notNote" });
     }
-    if (NOTE_FILE.test(file.name)) {
-      intake.notes.push(file);
-      continue;
-    }
-    const found = await openZip(file);
-    if (found.length) intake.notes.push(...found);
-    else intake.problems.push({ name: file.name, reason: "notNote" });
   }
   return intake;
+}
+
+// One damaged zip names itself as a problem instead of stopping the rest of the batch.
+async function sortFile(file: File, intake: Intake): Promise<void> {
+  if (!(await startsWithZip(file))) {
+    intake.problems.push({ name: file.name, reason: OLD_FORMAT.test(file.name) ? "oldFormat" : "notNote" });
+    return;
+  }
+  if (NOTE_FILE.test(file.name)) {
+    intake.notes.push(file);
+    return;
+  }
+  const found = await openZip(file);
+  if (found.length) intake.notes.push(...found);
+  else intake.problems.push({ name: file.name, reason: "notNote" });
 }
 
 async function startsWithZip(file: File): Promise<boolean> {

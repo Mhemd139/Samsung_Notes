@@ -7,6 +7,8 @@ import { isAttachmentEntry, isMediaEntry } from "../core/zip.js";
 import { readSamsungIndex, type IndexedNote, type SamsungIndex } from "./samsungIndex.js";
 import { mimeTypeFor, type AttachmentInfo, type NoteRef, type NoteSource } from "./types.js";
 
+const INDEX_UNREADABLE =
+  "Couldn't read Samsung Notes' index, so its notes are hidden for now: without it, locked and deleted notes can't be told apart. Close Samsung Notes or wait a moment; they appear on the next request";
 const NO_NOTES_YET =
   "Samsung Notes for Windows has no notes yet. Open Samsung Notes, sign in and let it sync; the notes appear on the next request.";
 
@@ -23,27 +25,26 @@ export function windowsAppSource(localState: string): NoteSource {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
         return { notes: [], warnings: [NO_NOTES_YET] };
       }
-      const warnings: string[] = [];
-      let index: SamsungIndex = new Map();
+      let index: SamsungIndex;
       try {
         index = await readSamsungIndex(join(localState, "Storage.sqlite"));
       } catch (err) {
-        warnings.push(
-          `Couldn't read Samsung Notes' index (${describeError(err)}). Folder names are missing and notes in the recycle bin may appear.`,
-        );
+        return { notes: [], warnings: [`${INDEX_UNREADABLE} (${describeError(err)})`] };
       }
+      const warnings: string[] = [];
       const notes: NoteRef[] = [];
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
+        // A folder the index doesn't list may be a deleted note's leftovers, or a note whose lock isn't recorded yet.
         const indexed = index.get(entry.name);
-        if (indexed?.deleted) continue;
+        if (!indexed || indexed.deleted) continue;
         const dir = join(wdoc, entry.name);
         let stamp: string;
         try {
-          stamp = JSON.stringify([await folderStamp(dir), indexed?.folder, indexed?.locked, indexed?.title]);
+          stamp = JSON.stringify([await folderStamp(dir), indexed.folder, indexed.locked, indexed.title]);
         } catch (err) {
           warnings.push(
-            `Couldn't read the note “${indexed?.title || entry.name}” (${describeError(err)}). It is skipped for now and tried again on the next request.`,
+            `Couldn't read the note “${indexed.title || entry.name}” (${describeError(err)}). It is skipped for now and tried again on the next request.`,
           );
           continue;
         }
@@ -65,10 +66,15 @@ export async function zipNoteFolder(dir: string, includeMedia: boolean): Promise
   return zipSync(entries, { level: 0 });
 }
 
+// The media folder's own time changes when an attachment is added or removed, which no top-level file may show.
 async function folderStamp(dir: string): Promise<string> {
   const files = (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isFile());
   const times = await Promise.all(files.map(async (entry) => (await stat(join(dir, entry.name))).mtimeMs));
-  return `${files.length}:${Math.max(0, ...times)}`;
+  const media = await stat(join(dir, "media")).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return undefined;
+    throw err;
+  });
+  return `${files.length}:${times.reduce((latest, time) => Math.max(latest, time), 0)}:${media?.mtimeMs ?? 0}`;
 }
 
 async function listAttachments(mediaDir: string): Promise<AttachmentInfo[]> {
@@ -89,14 +95,14 @@ async function listAttachments(mediaDir: string): Promise<AttachmentInfo[]> {
   );
 }
 
-function windowsNote(uuid: string, dir: string, stamp: string, indexed: IndexedNote | undefined): NoteRef {
+function windowsNote(uuid: string, dir: string, stamp: string, indexed: IndexedNote): NoteRef {
   const mediaDir = join(dir, "media");
   return {
     id: uuid,
-    folder: indexed?.folder ?? "",
+    folder: indexed.folder,
     stamp,
-    locked: indexed?.locked ?? false,
-    indexTitle: indexed?.title || undefined,
+    locked: indexed.locked,
+    indexTitle: indexed.title || undefined,
     leanBytes: () => zipNoteFolder(dir, false),
     fullBytes: () => zipNoteFolder(dir, true),
     attachments: () => listAttachments(mediaDir),

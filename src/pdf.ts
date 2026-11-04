@@ -6,6 +6,8 @@ import { partBand } from "./core/svg.js";
 
 const MIN_TEXT_CHARS = 20;
 export const PDF_BUDGET_BYTES = 850_000;
+const MAX_RENDER_PIXELS = 50_000_000;
+const MAX_PAPER_WIDTH = 2 * IMAGE_WIDTH;
 
 export interface PdfPage {
   number: number;
@@ -16,6 +18,22 @@ export interface PdfPage {
 
 let library: Promise<PDFiumLibrary> | undefined;
 
+const pdfiumLibrary = (): Promise<PDFiumLibrary> =>
+  (library ??= PDFiumLibrary.init().catch((err: unknown) => {
+    library = undefined;
+    throw err;
+  }));
+
+// PDFium allocates a page's whole bitmap at once, and a crafted PDF can give a page any shape.
+function renderHeight(page: PDFiumPage, width: number, number: number): number {
+  const { originalWidth, originalHeight } = page.getOriginalSize();
+  const height = Math.round((width * originalHeight) / originalWidth);
+  if (!(height >= 1) || width * height > MAX_RENDER_PIXELS) {
+    throw new NoteError(`Page ${number} is too tall or too thin to draw (${originalWidth}×${originalHeight} pt).`);
+  }
+  return height;
+}
+
 export async function readPdf(
   bytes: Uint8Array,
   pageNumbers: number[],
@@ -23,7 +41,7 @@ export async function readPdf(
   budget = PDF_BUDGET_BYTES,
   part = 1,
 ): Promise<{ pageCount: number; pages: PdfPage[] }> {
-  const pdfium = await (library ??= PDFiumLibrary.init());
+  const pdfium = await pdfiumLibrary();
   let document: PDFiumDocument;
   try {
     document = await pdfium.loadDocument(bytes);
@@ -50,14 +68,14 @@ export async function readPdf(
 }
 
 export const renderPdfPage: PdfPageRenderer = async (pdf, pageIndex, pixelWidth) => {
-  const pdfium = await (library ??= PDFiumLibrary.init());
+  const pdfium = await pdfiumLibrary();
   const document = await pdfium.loadDocument(pdf);
   try {
     const page = document.getPage(pageIndex);
-    const { originalWidth, originalHeight } = page.getOriginalSize();
+    const width = Math.min(Math.max(1, Math.round(pixelWidth) || 1), MAX_PAPER_WIDTH);
     const { data } = await page.render({
-      width: pixelWidth,
-      height: Math.round((pixelWidth * originalHeight) / originalWidth),
+      width,
+      height: renderHeight(page, width, pageIndex + 1),
       render: async (bitmap: { width: number; height: number; data: Uint8Array }) => encodeJpeg(bitmap.width, bitmap.height, bitmap.data),
     });
     return `data:image/jpeg;base64,${Buffer.from(data).toString("base64")}`;
@@ -67,8 +85,7 @@ export const renderPdfPage: PdfPageRenderer = async (pdf, pageIndex, pixelWidth)
 };
 
 async function renderJpeg(page: PDFiumPage, number: number, part: number): Promise<{ image: Uint8Array; parts: number }> {
-  const { originalWidth, originalHeight } = page.getOriginalSize();
-  const height = Math.round((IMAGE_WIDTH * originalHeight) / originalWidth);
+  const height = renderHeight(page, IMAGE_WIDTH, number);
   const parts = attachmentParts(IMAGE_WIDTH, height);
   if (part > parts) throw new NoteError(`Page ${number} has ${parts} part${parts === 1 ? "" : "s"}. Use part with one page at a time: pages=[N].`);
   const band = partBand(IMAGE_WIDTH, height, part, parts);

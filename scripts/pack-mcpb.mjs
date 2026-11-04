@@ -19,7 +19,7 @@ const resvgVersion = JSON.parse(readFileSync("node_modules/@resvg/resvg-js/packa
 run("npm run build");
 rmSync("build", { recursive: true, force: true });
 mkdirSync(STAGE, { recursive: true });
-for (const path of ["dist", "package.json", "package-lock.json", "manifest.json", "README.md", "LICENSE"]) {
+for (const path of ["dist", "package.json", "npm-shrinkwrap.json", "manifest.json", "README.md", "LICENSE"]) {
   cpSync(path, `${STAGE}/${path}`, { recursive: true });
 }
 writeFileSync(`${STAGE}/icon.png`, new Resvg(readFileSync("assets/icon.svg", "utf8"), { fitTo: { mode: "width", value: 512 } }).render().asPng());

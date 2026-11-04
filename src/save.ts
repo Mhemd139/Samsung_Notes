@@ -1,6 +1,6 @@
 import type { Dirent } from "node:fs";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import { NoteError } from "./errors.js";
 import { cleanName } from "./core/fileName.js";
 
@@ -35,6 +35,7 @@ export function fileNameFor(file: string, name?: string): string {
 export async function openSaveFolder(root: string, folder: string): Promise<SaveFolder> {
   const path = targetFolder(root, folder);
   const entries = await entriesOf(path);
+  if (entries) await assertInside(root, path);
   const files = new Map(
     await Promise.all(
       (entries ?? []).filter((e) => e.isFile()).map(async (e) => [e.name, (await stat(join(path, e.name))).size] as const),
@@ -50,7 +51,9 @@ export async function openSaveFolder(root: string, folder: string): Promise<Save
       return undefined;
     },
     async write(bytes, name) {
+      await assertInside(root, path);
       await mkdir(path, { recursive: true });
+      await assertInside(root, path);
       const extension = extname(name);
       const stem = name.slice(0, name.length - extension.length);
       for (let copy = 1; ; copy++) {
@@ -81,6 +84,32 @@ async function entriesOf(path: string): Promise<Dirent[] | undefined> {
     const { code } = err as NodeJS.ErrnoException;
     if (code === "ENOENT") return undefined;
     if (code === "ENOTDIR") throw new NoteError(`“${path}” is a file, not a folder. Use another folder name.`);
+    throw err;
+  }
+}
+
+// A link or junction inside the Save folder could lead elsewhere, so the nearest folder on the way that exists must
+// really be inside it. Checked before and after creating folders, so nothing is created or written outside.
+async function assertInside(root: string, path: string): Promise<void> {
+  for (let at = path; ; at = dirname(at)) {
+    const real = await realpathIfExists(at);
+    if (real === undefined) {
+      if (at === root || at === dirname(at)) return;
+      continue;
+    }
+    const from = relative(await realpath(root), real);
+    if (from === ".." || from.startsWith(`..${sep}`) || isAbsolute(from)) {
+      throw new NoteError(`“${basename(path)}” leads outside the Save folder. Use another folder name.`);
+    }
+    return;
+  }
+}
+
+async function realpathIfExists(path: string): Promise<string | undefined> {
+  try {
+    return await realpath(path);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw err;
   }
 }

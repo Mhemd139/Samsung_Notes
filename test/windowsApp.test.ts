@@ -39,9 +39,9 @@ async function editIndex(sql: string): Promise<void> {
 }
 
 describe("windowsAppSource", () => {
-  it("lists notes on disk except the recycle bin", async () => {
+  it("lists indexed notes, leaving out the recycle bin and folders the index doesn't list", async () => {
     const { notes, warnings } = await listing();
-    expect(notes.map((n) => n.id).sort()).toEqual(["aaaa", "bbbb", "dddd", "eeee"]);
+    expect(notes.map((n) => n.id).sort()).toEqual(["aaaa", "bbbb", "dddd"]);
     expect(warnings).toEqual([]);
   });
 
@@ -49,7 +49,6 @@ describe("windowsAppSource", () => {
     expect(await note("aaaa")).toMatchObject({ folder: "Invoices", indexTitle: "Receipt March", locked: false });
     expect(await note("bbbb")).toMatchObject({ folder: "", locked: false });
     expect(await note("dddd")).toMatchObject({ locked: true });
-    expect(await note("eeee")).toMatchObject({ folder: "", locked: false, indexTitle: undefined });
   });
 
   it("lists real attachments only", async () => {
@@ -98,20 +97,23 @@ describe("windowsAppSource", () => {
     expect(new Set([before, moved, locked, renamed]).size).toBe(4);
   });
 
-  it("changes the stamp once an unreadable index recovers", async () => {
+  it("hides every note while the index is unreadable, so a locked note can't slip through", async () => {
     const path = join(localState, "Storage.sqlite");
     const index = readFileSync(path);
     rmSync(path);
-    const withoutIndex = (await note("aaaa")).stamp;
+    const { notes, warnings } = await listing();
+    expect(notes).toEqual([]);
+    expect(warnings).toEqual([expect.stringMatching(/Couldn't read Samsung Notes' index/)]);
     writeFileSync(path, index);
-    expect((await note("aaaa")).stamp).not.toBe(withoutIndex);
+    expect((await listing()).notes).toHaveLength(3);
   });
 
-  it("still lists notes with a warning when the index is unreadable", async () => {
-    rmSync(join(localState, "Storage.sqlite"));
-    const { notes, warnings } = await listing();
-    expect(notes).toHaveLength(5);
-    expect(warnings[0]).toMatch(/Couldn't read Samsung Notes' index/);
+  it("hides every note while the index has unsaved changes in a write-ahead log", async () => {
+    const wal = join(localState, "Storage.sqlite-wal");
+    writeFileSync(wal, "");
+    expect((await listing()).notes).toHaveLength(3);
+    writeFileSync(wal, "pending");
+    expect(await listing()).toEqual({ notes: [], warnings: [expect.stringMatching(/unsaved index changes/)] });
   });
 
   it("says there are no notes yet before the first sync", async () => {

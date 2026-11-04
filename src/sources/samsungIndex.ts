@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
+import { oneLine } from "../core/text.js";
 
 export interface IndexedNote {
   folder: string;
@@ -14,8 +15,13 @@ type Row = Record<string, unknown>;
 
 let sqlJs: Promise<SqlJsStatic> | undefined;
 
+// Throws when the index can't be trusted, so callers can hide notes rather than show a locked or deleted one.
 export async function readSamsungIndex(dbPath: string): Promise<SamsungIndex> {
-  const SQL = await (sqlJs ??= initSqlJs());
+  if (await hasPendingLog(`${dbPath}-wal`)) throw new Error("Samsung Notes has unsaved index changes");
+  const SQL = await (sqlJs ??= initSqlJs().catch((err: unknown) => {
+    sqlJs = undefined;
+    throw err;
+  }));
   const db = new SQL.Database(await readFile(dbPath));
   try {
     const folders = folderPaths(queryRows(db, "SELECT UUID, ParentUUID, DisplayName FROM CategoryTreeDB"));
@@ -53,9 +59,19 @@ function folderPaths(rows: Row[]): Map<string, string> {
     const row = byId.get(id);
     if (!row || containers.has(id) || seen.has(id)) return "";
     seen.add(id);
-    const name = String(row.DisplayName ?? "").trim() || "Unnamed folder";
+    const name = oneLine(String(row.DisplayName ?? "")) || "Unnamed folder";
     const parent = row.ParentUUID ? pathOf(String(row.ParentUUID), seen) : "";
     return parent ? `${parent}/${name}` : name;
   };
   return new Map([...byId.keys()].map((id) => [id, pathOf(id, new Set())]));
+}
+
+// A write-ahead log holds changes the main file doesn't have yet, such as a note locked a moment ago.
+async function hasPendingLog(walPath: string): Promise<boolean> {
+  try {
+    return (await stat(walPath)).size > 0;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw err;
+  }
 }

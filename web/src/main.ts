@@ -1,4 +1,4 @@
-import { formatDate as isoDate } from "../../src/core/text";
+import { formatDate as isoDate, oneLine } from "../../src/core/text";
 import { buildAiPack, type AiPack } from "./aiPack";
 import { canShareFiles, downloadBlob, exportZip, noteFileName, notePdf } from "./exporters";
 import { audioType, imageType, mimeType } from "./fileTypes";
@@ -33,6 +33,7 @@ const SHARE_CACHE = "inkport-shared";
 const SAMPLES = ["04-marker4-highlighter", "03-image-placement", "02-shapes-and-dot-calibration", "01-basic-formatting"];
 const TOAST_MS = 4000;
 const MAX_LISTED = 3;
+const MAX_SHOWN_NAME = 80;
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -119,11 +120,17 @@ function addFiles(files: File[]): Promise<void> {
   return intake;
 }
 
+// File names come from whoever made the file, so messages show them on one line and short.
+function shownName(name: string): string {
+  const line = oneLine(name);
+  return line.length > MAX_SHOWN_NAME ? `${line.slice(0, MAX_SHOWN_NAME - 1)}…` : line;
+}
+
 async function openFiles(files: File[]): Promise<void> {
   if (!files.length) return;
   try {
     const { notes: incoming, problems } = await sortFiles(files);
-    const messages = problems.map(({ name, reason }) => t(reason, { name }));
+    const messages = problems.map(({ name, reason }) => t(reason, { name: shownName(name) }));
     const added: LibraryNote[] = [];
     if (incoming.length) await loadParser();
     for (const [index, file] of incoming.entries()) {
@@ -132,7 +139,7 @@ async function openFiles(files: File[]): Promise<void> {
         added.push(await readNote(file));
       } catch (error) {
         console.error(`Couldn't open ${file.name}`, error);
-        messages.push(t("cantOpen", { name: file.name }));
+        messages.push(t("cantOpen", { name: shownName(file.name) }));
       }
       await pause();
     }
@@ -239,7 +246,7 @@ async function showNote(note: LibraryNote, push = true): Promise<void> {
     open = await openNote(note);
   } catch (error) {
     console.error(`Couldn't open ${note.title}`, error);
-    toast(t("cantOpen", { name: note.file.name }), { error: true });
+    toast(t("cantOpen", { name: shownName(note.file.name) }), { error: true });
     return;
   }
   // A newer click or "Close all" happened while this note was opening.
@@ -702,4 +709,7 @@ async function start(): Promise<void> {
   else if (shared) toast(t("nothingShared"), { error: true });
 }
 
-void start();
+start().catch((error: unknown) => {
+  console.error(error);
+  toast(t("failed"), { error: true });
+});

@@ -1,5 +1,6 @@
 const MAX_NAME_BYTES = 200;
-const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*(\.|$)/i;
+// Windows device names, including the superscript-digit ports and the console's own names.
+const RESERVED = /^(con|prn|aux|nul|clock\$|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])\s*(\.|$)/i;
 const encoder = new TextEncoder();
 
 export function cleanName(name: string, maxBytes = MAX_NAME_BYTES): string {

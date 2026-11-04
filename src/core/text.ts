@@ -32,25 +32,30 @@ export interface TitleParts {
 }
 
 export function buildNoteText(rawText: string, spans: TextSpan[], attachmentFiles: string[]): string {
-  let text = rawText;
+  const pieces: string[] = [];
   const misplaced: string[] = [];
-  for (const span of [...spans].sort((a, b) => b.text_index_utf16 - a.text_index_utf16)) {
+  let from = 0;
+  for (const span of [...spans].sort((a, b) => a.text_index_utf16 - b.text_index_utf16)) {
     const at = span.text_index_utf16;
     const rendered = renderSpan(span, attachmentFiles);
-    if (text[at] === OBJECT_CHAR) {
-      text = text.slice(0, at) + rendered + text.slice(at + 1);
+    if (at >= from && rawText[at] === OBJECT_CHAR) {
+      pieces.push(rawText.slice(from, at), rendered);
+      from = at + 1;
     } else {
-      misplaced.unshift(rendered);
+      misplaced.push(rendered);
     }
   }
-  return decodeEntities([text, ...misplaced].join("\n").replaceAll(OBJECT_CHAR, ""))
-    .replace(/[ \t]+$/gm, "")
+  pieces.push(rawText.slice(from));
+  // The lookbehind starts each match at the beginning of a run of spaces; without it, a long run that doesn't end
+  // its line costs quadratic time.
+  return decodeEntities([pieces.join(""), ...misplaced].join("\n").replaceAll(OBJECT_CHAR, ""))
+    .replace(/(?<![ \t])[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 export function noteTitle({ title, indexTitle, text, modifiedMs }: TitleParts): string {
-  const chosen = title.trim() || indexTitle?.trim() || firstLine(text);
+  const chosen = oneLine(title) || oneLine(indexTitle ?? "") || oneLine(firstLine(text));
   if (chosen) return truncate(chosen);
   return modifiedMs === null ? "Untitled note" : `Untitled note (${formatDate(modifiedMs)})`;
 }
@@ -103,14 +108,17 @@ function renderSpan(span: TextSpan, attachmentFiles: string[]): string {
 function tableToMarkdown(table: TableContent): string {
   const rows = (table.rows ?? []).map((row) =>
     (row.cells ?? []).map((cell) =>
-      (cell.content?.text ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|").trim(),
+      (cell.content?.text ?? "").replace(/(?<!\s)\s*\n\s*/g, " ").replace(/\|/g, "\\|").trim(),
     ),
   );
   if (rows.length === 0) return "";
-  const width = Math.max(...rows.map((row) => row.length));
-  const line = (row: string[]) => `| ${Array.from({ length: width }, (_, i) => row[i] ?? "").join(" | ")} |`;
+  const width = rows.reduce((widest, row) => Math.max(widest, row.length), 1);
+  const line = (row: string[]) => `| ${row.join(" | ")} |`;
   const [header, ...body] = rows;
-  return [line(header), `|${" --- |".repeat(width)}`, ...body.map(line)].join("\n");
+  // Only the header needs every column: Markdown fills short rows with empty cells, and padding each row of a
+  // crafted wide-and-long table would build an enormous string.
+  const fullHeader = Array.from({ length: width }, (_, i) => header![i] ?? "");
+  return [line(fullHeader), `|${" --- |".repeat(width)}`, ...body.map(line)].join("\n");
 }
 
 const decodeEntities = (text: string): string =>
@@ -121,6 +129,9 @@ const firstLine = (text: string): string =>
     .split("\n")
     .map((line) => line.trim())
     .find((line) => /[\p{L}\p{N}]/u.test(line) && !/^(\[image|\||```)/.test(line)) ?? "";
+
+// A title or folder name prints on one line, so a crafted name can't fake extra lines in a tool reply.
+export const oneLine = (value: string): string => value.replace(/[\s\p{Cc}]+/gu, " ").trim();
 
 const truncate = (value: string): string => {
   const chars = Array.from(value);

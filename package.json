@@ -1,6 +1,6 @@
 {
   "name": "samsung-notes-mcp",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Let Claude read your Samsung Notes: typed text, handwriting pages, photos and PDFs. MCP server that never changes your notes.",
   "mcpName": "io.github.Mhemd139/samsung-notes",
   "type": "module",
@@ -45,13 +45,13 @@
   "license": "GPL-3.0-only",
   "dependencies": {
     "@hyzyla/pdfium": "^2.1.13",
-    "@modelcontextprotocol/sdk": "^1.31.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@resvg/resvg-js": "^2.6.2",
     "@twango/sdocx": "1.1.0",
     "fflate": "^0.8.3",
     "jpeg-js": "^0.4.4",
     "sql.js": "^1.14.2",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",

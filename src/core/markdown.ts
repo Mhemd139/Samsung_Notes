@@ -1,3 +1,5 @@
+import { oneLine } from "./text.js";
+
 export interface ExportedFile {
   name: string;
   path: string;
@@ -34,7 +36,7 @@ export function noteMarkdown(note: MarkdownNote): string {
     ...(note.createdMs === null ? [] : [`created: ${new Date(note.createdMs).toISOString()}`]),
     ...(note.modifiedMs === null ? [] : [`modified: ${new Date(note.modifiedMs).toISOString()}`]),
     "---",
-    ...(note.heading ? ["", `# ${note.heading}`] : []),
+    ...(note.heading ? ["", `# ${oneLine(note.heading)}`] : []),
     ...(body ? ["", body] : []),
     ...(note.pdf ? ["", `[${escapeLabel(note.pdf)}](<${note.pdf}>)`] : []),
     ...(others.length ? ["", ...others] : []),
@@ -42,4 +44,4 @@ export function noteMarkdown(note: MarkdownNote): string {
   ].join("\n");
 }
 
-const escapeLabel = (label: string): string => label.replace(/[[\]\\]/g, "\\$&");
+const escapeLabel = (label: string): string => oneLine(label).replace(/[[\]\\]/g, "\\$&");

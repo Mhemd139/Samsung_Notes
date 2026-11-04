@@ -59,7 +59,9 @@ function windowsDocuments(): string {
   const dir = mkdtempSync(join(tmpdir(), "samsung-notes-"));
   try {
     const file = join(dir, "shell-folders.reg");
-    execFileSync("reg", ["export", SHELL_FOLDERS, file, "/y"], { windowsHide: true, stdio: "ignore", timeout: 15_000 });
+    // The full path: by bare name, Windows would run a reg.exe placed in the current folder first.
+    const reg = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
+    execFileSync(reg, ["export", SHELL_FOLDERS, file, "/y"], { windowsHide: true, stdio: "ignore", timeout: 15_000 });
     const folder = personalFolder(readFileSync(file, "utf16le"));
     if (!folder) throw new Error("no Personal value in User Shell Folders");
     const expanded = folder.replace(/%([^%]+)%/g, (match, name: string) => process.env[name] ?? match);
