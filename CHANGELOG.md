@@ -6,6 +6,7 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
 
 ### Inkport
 
+- The first note opened on a visit shows "Opening notes…" at once, instead of a blank wait of seconds while the parser downloads.
 - **Locked notes are named correctly (4 Dec 2026).** A note locked in Samsung Notes is encrypted, so Inkport used to call it "not a Samsung Notes file"; now it says the note is locked. A note that fails for any other reason, such as a very large one, no longer suggests unlocking it.
 - **Open a whole Samsung Notes for Windows library (4 Dec 2026):** drag the app's `LocalState` folder onto Inkport, or choose it, and every note opens with its Samsung Notes folder. **Export all** keeps the folders, the search finds notes by folder name, notes in the recycle bin stay out, and locked notes are named. The page shows the folder's path with a copy button on Windows. It reads the folder with the browser's older drop API, because Chrome refuses the newer one for anything under AppData.
 - **Security hardening (4 Nov 2026):**

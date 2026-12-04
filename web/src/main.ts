@@ -156,9 +156,13 @@ async function openNotes(gather: () => Promise<Incoming>): Promise<void> {
     const { notes: incoming, problems } = await gather();
     const messages = problems.map(({ name, reason }) => t(reason, { name: shownName(name) }));
     const added: LibraryNote[] = [];
-    if (incoming.length) await loadParser();
+    if (incoming.length) {
+      // On a first visit the parser's 10 MB can take seconds to arrive, so say something before waiting for it.
+      progress(t("opening", { done: 1, count: incoming.length }), true);
+      await loadParser();
+    }
     for (const [index, source] of incoming.entries()) {
-      progress(t("opening", { done: index + 1, count: incoming.length }), index === 0);
+      progress(t("opening", { done: index + 1, count: incoming.length }), false);
       try {
         added.push(await readNote(source));
       } catch (error) {
