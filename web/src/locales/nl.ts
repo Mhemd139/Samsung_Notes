@@ -66,6 +66,7 @@ export default {
   pageAlt: "Pagina {page} van {count}",
   downloadFile: "Downloaden",
   opening: "Notities openen… {done} van {count}",
+  openingLibrary: "Notities openen…",
   makingPdf: "PDF maken… pagina {done} van {count}",
   exporting: "Exporteren… notitie {done} van {count}",
   exported: "Je ZIP is klaar.",

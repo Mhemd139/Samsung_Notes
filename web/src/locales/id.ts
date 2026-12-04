@@ -66,6 +66,7 @@ export default {
   pageAlt: "Halaman {page} dari {count}",
   downloadFile: "Unduh",
   opening: "Membuka catatan… {done} dari {count}",
+  openingLibrary: "Membuka catatan…",
   makingPdf: "Membuat PDF… halaman {done} dari {count}",
   exporting: "Mengekspor… catatan {done} dari {count}",
   exported: "ZIP Anda sudah siap.",

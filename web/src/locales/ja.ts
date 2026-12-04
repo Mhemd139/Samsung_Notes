@@ -66,6 +66,7 @@ export default {
   pageAlt: "{count} ページ中 {page} ページ目",
   downloadFile: "ダウンロード",
   opening: "ノートを開いています… {done}/{count}",
+  openingLibrary: "ノートを開いています…",
   makingPdf: "PDF を作成しています… {done}/{count} ページ",
   exporting: "エクスポートしています… {done}/{count} 件目",
   exported: "ZIP の準備ができました。",

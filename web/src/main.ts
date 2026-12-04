@@ -131,7 +131,11 @@ function addFiles(files: File[]): Promise<void> {
 }
 
 function addLibrary(files: LibraryFiles): Promise<void> {
-  return enqueue(async () => openLibrary(files, await loadSqlite()));
+  return enqueue(async () => {
+    // On a first visit sql.js takes over a second to arrive, and the note count isn't known until it has.
+    progress(t("openingLibrary"), true);
+    return openLibrary(files, await loadSqlite());
+  });
 }
 
 function addGathered({ files, libraries }: Gathered): void {

@@ -66,6 +66,7 @@ export default {
   pageAlt: "الصفحة {page} من {count}",
   downloadFile: "تنزيل",
   opening: "جارٍ فتح الملاحظات… {done} من {count}",
+  openingLibrary: "جارٍ فتح الملاحظات…",
   makingPdf: "جارٍ إنشاء ملف PDF… الصفحة {done} من {count}",
   exporting: "جارٍ التصدير… الملاحظة {done} من {count}",
   exported: "ملف ZIP جاهز.",

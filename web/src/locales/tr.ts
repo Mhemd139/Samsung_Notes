@@ -66,6 +66,7 @@ export default {
   pageAlt: "Sayfa {page} / {count}",
   downloadFile: "İndir",
   opening: "Notlar açılıyor… {done} / {count}",
+  openingLibrary: "Notlar açılıyor…",
   makingPdf: "PDF oluşturuluyor… sayfa {done} / {count}",
   exporting: "Dışa aktarılıyor… not {done} / {count}",
   exported: "ZIP dosyanız hazır.",

@@ -66,6 +66,7 @@ export default {
   pageAlt: "صفحه {page} از {count}",
   downloadFile: "دانلود",
   opening: "در حال باز کردن یادداشت‌ها… {done} از {count}",
+  openingLibrary: "در حال باز کردن یادداشت‌ها…",
   makingPdf: "در حال ساختن PDF… صفحه {done} از {count}",
   exporting: "در حال خروجی گرفتن… یادداشت {done} از {count}",
   exported: "فایل ZIP آماده است.",

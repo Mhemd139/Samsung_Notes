@@ -66,6 +66,7 @@ export default {
   pageAlt: "Strona {page} z {count}",
   downloadFile: "Pobierz",
   opening: "Otwieranie notatek… {done} z {count}",
+  openingLibrary: "Otwieranie notatek…",
   makingPdf: "Tworzenie PDF… strona {done} z {count}",
   exporting: "Eksportowanie… notatka {done} z {count}",
   exported: "Plik ZIP jest gotowy.",

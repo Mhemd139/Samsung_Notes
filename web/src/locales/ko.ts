@@ -66,6 +66,7 @@ export default {
   pageAlt: "{count}페이지 중 {page}페이지",
   downloadFile: "다운로드",
   opening: "노트를 여는 중… {done}/{count}",
+  openingLibrary: "노트를 여는 중…",
   makingPdf: "PDF를 만드는 중… {done}/{count}페이지",
   exporting: "내보내는 중… {done}/{count}번째 노트",
   exported: "ZIP 파일이 준비되었습니다.",

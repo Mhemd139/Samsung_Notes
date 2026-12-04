@@ -66,6 +66,7 @@ export default {
   pageAlt: "עמוד {page} מתוך {count}",
   downloadFile: "הורדה",
   opening: "פותחים פתקים… {done} מתוך {count}",
+  openingLibrary: "פותחים פתקים…",
   makingPdf: "יוצרים PDF… עמוד {done} מתוך {count}",
   exporting: "מייצאים… פתק {done} מתוך {count}",
   exported: "קובץ ה-ZIP מוכן.",

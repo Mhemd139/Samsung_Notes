@@ -66,6 +66,7 @@ export default {
   pageAlt: "Сторінка {page} з {count}",
   downloadFile: "Завантажити",
   opening: "Відкриваємо нотатки… {done} з {count}",
+  openingLibrary: "Відкриваємо нотатки…",
   makingPdf: "Створюємо PDF… сторінка {done} з {count}",
   exporting: "Експорт… нотатка {done} з {count}",
   exported: "ZIP-архів готовий.",

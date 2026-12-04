@@ -66,6 +66,7 @@ export default {
   pageAlt: "Trang {page}/{count}",
   downloadFile: "Tải xuống",
   opening: "Đang mở ghi chú… {done}/{count}",
+  openingLibrary: "Đang mở ghi chú…",
   makingPdf: "Đang tạo PDF… trang {done}/{count}",
   exporting: "Đang xuất… ghi chú {done}/{count}",
   exported: "Tệp ZIP đã sẵn sàng.",

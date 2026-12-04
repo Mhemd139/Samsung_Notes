@@ -65,6 +65,7 @@ export default {
   pageAlt: "第 {page} 頁，共 {count} 頁",
   downloadFile: "下載",
   opening: "正在開啟筆記… {done}/{count}",
+  openingLibrary: "正在開啟筆記…",
   makingPdf: "正在產生 PDF… 第 {done}/{count} 頁",
   exporting: "正在匯出… 第 {done}/{count} 則筆記",
   exported: "ZIP 已準備好。",

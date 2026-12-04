@@ -66,6 +66,7 @@ export default {
   pageAlt: "पेज {page} / {count}",
   downloadFile: "डाउनलोड करें",
   opening: "नोट्स खुल रहे हैं… {done} / {count}",
+  openingLibrary: "नोट्स खुल रहे हैं…",
   makingPdf: "PDF बन रहा है… पेज {done} / {count}",
   exporting: "एक्सपोर्ट हो रहा है… नोट {done} / {count}",
   exported: "आपकी ZIP फ़ाइल तैयार है।",
