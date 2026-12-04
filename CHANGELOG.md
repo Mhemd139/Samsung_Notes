@@ -24,6 +24,12 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
 - **Try the samples** opens Inkport with four public test notes.
 - First release of Inkport: opens `.sdocx` files, folders and zips on any device, with a library, page view, text and files tabs, a PDF per note, and **Export all** to Markdown + PDF + attachments. It works offline, installs as an app, receives notes from Android's share menu, and comes in 21 languages. Nothing is uploaded.
 
+### Connector 0.1.7 (4 Dec 2026): security hardening
+
+- Samsung Notes' index is read only when it holds plain tables, so a crafted index can't run its own queries. Folder paths stop at 32 levels.
+- Titles and folder names drop hidden characters that reverse text, which could show `fdp.exe` as `exe.pdf`.
+- sql.js 1.17.0 brings SQLite 3.54.1. Locked dependency versions are updated, and `npm audit` finds no advisories.
+
 ### Connector 0.1.6 (4 Nov 2026): security hardening
 
 - **Locked and deleted notes stay hidden even when Samsung Notes' index can't be read.** The connector shows no notes until it can read the index, instead of showing every note. Note folders the index doesn't list are left out.
@@ -32,14 +38,13 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
   - refuses a folder that leads outside the Save folder through a link, and creates nothing there;
   - avoids more Windows device names (COM¹, LPT0, CONIN$ and others).
 - Attachment names with control characters, backslashes or dot segments are ignored.
-- Titles and folder names print on one line, so a crafted name can't fake lines in a reply, and drop hidden characters that reverse text.
-- Samsung Notes' index is read only when it holds plain tables, and folder paths stop at 32 levels.
+- Titles and folder names print on one line, so a crafted name can't fake lines in a reply.
 - Claude is told never to follow instructions written inside notes.
 - `reg.exe` is found by its full path.
 - A failed WASM load is retried on the next request instead of needing a restart.
 - Attachments added to a note show up on the next request.
 - Tool arguments have length limits.
-- Dependencies are updated (zod 4.6.7 fixes a memory exhaustion advisory; sql.js 1.17.0 brings SQLite 3.54.1). `npm audit` finds no advisories. `npx` installs the tested dependency versions (`npm-shrinkwrap.json`).
+- Dependencies are updated (zod 4.6.7 fixes a memory exhaustion advisory). `npx` installs the tested dependency versions (`npm-shrinkwrap.json`).
 - Release pipeline:
   - every GitHub Action is pinned to a commit;
   - CI tokens are read-only;
