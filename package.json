@@ -50,7 +50,7 @@
     "@twango/sdocx": "1.1.0",
     "fflate": "^0.8.3",
     "jpeg-js": "^0.4.4",
-    "sql.js": "^1.14.2",
+    "sql.js": "^1.17.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

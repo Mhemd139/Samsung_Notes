@@ -130,8 +130,10 @@ const firstLine = (text: string): string =>
     .map((line) => line.trim())
     .find((line) => /[\p{L}\p{N}]/u.test(line) && !/^(\[image|\||```)/.test(line)) ?? "";
 
-// A title or folder name prints on one line, so a crafted name can't fake extra lines in a tool reply.
-export const oneLine = (value: string): string => value.replace(/[\s\p{Cc}]+/gu, " ").trim();
+// A title or folder name prints on one line, so a crafted name can't fake extra lines in a tool reply,
+// and without bidi overrides, which would show "fdp.exe" as "exe.pdf".
+export const oneLine = (value: string): string =>
+  value.replace(/[‪-‮⁦-⁩]/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
 
 const truncate = (value: string): string => {
   const chars = Array.from(value);

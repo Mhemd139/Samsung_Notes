@@ -6,6 +6,7 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
 
 ### Inkport
 
+- **A crafted library folder can no longer freeze the page (4 Dec 2026).** Inkport reads Samsung Notes' index only when it holds plain tables, so a file can't run its own queries, and it keeps a note's 32 nearest folder levels. Folder names and titles drop the hidden characters that would show `fdp.exe` as `exe.pdf`.
 - The first note opened on a visit shows "Opening notes…" at once, instead of a blank wait of seconds while the parser downloads.
 - **Locked notes are named correctly (4 Dec 2026).** A note locked in Samsung Notes is encrypted, so Inkport used to call it "not a Samsung Notes file"; now it says the note is locked. A note that fails for any other reason, such as a very large one, no longer suggests unlocking it.
 - **Open a whole Samsung Notes for Windows library (4 Dec 2026):** drag the app's `LocalState` folder onto Inkport, or choose it, and every note opens with its Samsung Notes folder. **Export all** keeps the folders, the search finds notes by folder name, notes in the recycle bin stay out, and locked notes are named. The page shows the folder's path with a copy button on Windows. It reads the folder with the browser's older drop API, because Chrome refuses the newer one for anything under AppData.
@@ -31,13 +32,14 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
   - refuses a folder that leads outside the Save folder through a link, and creates nothing there;
   - avoids more Windows device names (COM¹, LPT0, CONIN$ and others).
 - Attachment names with control characters, backslashes or dot segments are ignored.
-- Titles and folder names print on one line, so a crafted name can't fake lines in a reply.
+- Titles and folder names print on one line, so a crafted name can't fake lines in a reply, and drop hidden characters that reverse text.
+- Samsung Notes' index is read only when it holds plain tables, and folder paths stop at 32 levels.
 - Claude is told never to follow instructions written inside notes.
 - `reg.exe` is found by its full path.
 - A failed WASM load is retried on the next request instead of needing a restart.
 - Attachments added to a note show up on the next request.
 - Tool arguments have length limits.
-- Dependencies are updated (zod 4.6.7 fixes a memory exhaustion advisory). `npx` installs the tested dependency versions (`npm-shrinkwrap.json`).
+- Dependencies are updated (zod 4.6.7 fixes a memory exhaustion advisory; sql.js 1.17.0 brings SQLite 3.54.1). `npm audit` finds no advisories. `npx` installs the tested dependency versions (`npm-shrinkwrap.json`).
 - Release pipeline:
   - every GitHub Action is pinned to a commit;
   - CI tokens are read-only;

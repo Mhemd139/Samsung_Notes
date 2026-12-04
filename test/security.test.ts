@@ -1,10 +1,12 @@
 import { readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { zipSync } from "fflate";
+import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import { cleanName } from "../src/core/fileName.js";
 import { noteMarkdown } from "../src/core/markdown.js";
 import type { TextSpan } from "../src/core/note.js";
+import { parseSamsungIndex } from "../src/core/samsungIndex.js";
 import { buildNoteText, noteTitle } from "../src/core/text.js";
 import { isAttachmentEntry, readZipAttachment, stripMedia } from "../src/core/zip.js";
 import { NoteError } from "../src/errors.js";
@@ -77,6 +79,58 @@ describe("crafted note text", () => {
     });
     expect(markdown).not.toContain("\n# Injected");
     expect(markdown).not.toContain("\n- [evil]");
+  });
+
+  it("drops bidi overrides, so a title can't show its text backwards, but keeps the Persian ZWNJ", () => {
+    expect(noteTitle({ title: "Bank ‮fdp.exe ⁦x⁩", text: "", modifiedMs: null })).toBe("Bank fdp.exe x");
+    expect(noteTitle({ title: "می‌خواهم", text: "", modifiedMs: null })).toBe("می‌خواهم");
+  });
+});
+
+describe("crafted Samsung Notes index", async () => {
+  const SQL = await initSqlJs();
+  const NOTE_COLUMNS = "UUID TEXT, CategoryUUID TEXT, DeletedStatus INTEGER, IsLocked INTEGER, Title TEXT";
+  const FOLDER_TABLE = "CREATE TABLE CategoryTreeDB (UUID TEXT, ParentUUID TEXT, DisplayName TEXT)";
+  const indexOf = (...statements: string[]): Uint8Array => {
+    const db = new SQL.Database();
+    for (const statement of statements) db.run(statement);
+    const bytes = db.export();
+    db.close();
+    return bytes;
+  };
+
+  it("refuses a NoteDB that is a view, so the file can't run its own query", () => {
+    const bytes = indexOf(FOLDER_TABLE, "CREATE VIEW NoteDB AS SELECT 'a' AS UUID, '' AS CategoryUUID, 0 AS DeletedStatus, 0 AS IsLocked, 't' AS Title");
+    expect(() => parseSamsungIndex(SQL, bytes)).toThrow("not a Samsung Notes index");
+  });
+
+  it("refuses a computed column, which would run on every row read", () => {
+    const bytes = indexOf(
+      FOLDER_TABLE,
+      "CREATE TABLE NoteDB (UUID TEXT, CategoryUUID TEXT, DeletedStatus INTEGER, IsLocked INTEGER, Title TEXT AS (upper(UUID)))",
+      "INSERT INTO NoteDB (UUID) VALUES ('a')",
+    );
+    expect(() => parseSamsungIndex(SQL, bytes)).toThrow("not a Samsung Notes index");
+  });
+
+  it("refuses a full-text virtual table", () => {
+    const bytes = indexOf(FOLDER_TABLE, "CREATE VIRTUAL TABLE NoteDB USING fts4(UUID, CategoryUUID, DeletedStatus, IsLocked, Title)");
+    expect(() => parseSamsungIndex(SQL, bytes)).toThrow("not a Samsung Notes index");
+  });
+
+  it("walks a 20,000-deep folder chain quickly and keeps only the 32 deepest folders", () => {
+    const chain = Array.from({ length: 20_000 }, (_, i) => `('f${i}', ${i ? `'f${i - 1}'` : "NULL"}, '${i}')`);
+    const bytes = indexOf(
+      FOLDER_TABLE,
+      `CREATE TABLE NoteDB (${NOTE_COLUMNS})`,
+      `INSERT INTO CategoryTreeDB VALUES ${chain.join(", ")}`,
+      "INSERT INTO NoteDB VALUES ('n', 'f19999', 0, 0, 'deep')",
+    );
+    const started = performance.now();
+    const folder = parseSamsungIndex(SQL, bytes).get("n")?.folder ?? "";
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(folder.split("/")).toHaveLength(32);
+    expect(folder.endsWith("/19998/19999")).toBe(true);
   });
 });
 
