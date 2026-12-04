@@ -38,6 +38,8 @@ Samsung Notes files (`.sdocx`) only open on Samsung devices. [Inkport](https://m
 
 **Get your notes out of Samsung Notes:** long-press a note and select the ones you want, then **Share** → **Samsung Notes file**. On Android, install Inkport from Chrome's menu and pick it in that share menu; then **Send to AI** passes the notes on to your AI app. Anywhere else, save the files (Google Drive, OneDrive, a USB stick, an email to yourself) and open them in Inkport.
 
+**Have Samsung Notes for Windows? Open your whole library at once.** Close Samsung Notes, paste `%LOCALAPPDATA%\Packages\SAMSUNGELECTRONICSCoLtd.SamsungNotes_wyx1vj98g3asy` into File Explorer's address bar, and drag the `LocalState` folder onto Inkport. Every note opens with its Samsung Notes folder, and **Export all** keeps those folders. Notes in the recycle bin stay out; locked notes are named so you can unlock them first.
+
 ## Connect your notes to Claude
 
 The connector lets Claude read your whole Samsung Notes library on your computer: search notes, read handwriting from page images, open invoice photos and PDFs, and save renamed copies into folders. It never changes a note.

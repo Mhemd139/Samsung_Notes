@@ -13,9 +13,23 @@ export interface Attachment {
   size: number;
 }
 
+// Where a note's .sdocx bytes come from: a file, or a note folder of a Samsung Notes for Windows library.
+export interface NoteSource {
+  name: string;
+  title?: string;
+  folder: string;
+  bytes(): Promise<Uint8Array>;
+}
+
+export const fileSource = (file: File): NoteSource => ({
+  name: file.name,
+  folder: "",
+  bytes: async () => new Uint8Array(await file.arrayBuffer()),
+});
+
 export interface LibraryNote {
   id: number;
-  file: File;
+  source: NoteSource;
   title: string;
   heading?: string;
   text: string;
@@ -37,19 +51,19 @@ export interface OpenNote {
 
 let nextId = 1;
 
-export async function readNote(file: File): Promise<LibraryNote> {
+export async function readNote(source: NoteSource): Promise<LibraryNote> {
   await loadParser();
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await source.bytes();
   const raw = openSession(bytes);
   const session = cachedSession(raw);
   try {
     const details = readNoteDetails(session, bytes);
     const attachments = listZipAttachments(bytes);
     const text = buildNoteText(details.rawText, details.spans, attachments.map(({ name }) => name));
-    const title = noteTitle({ title: details.title, indexTitle: file.name.replace(/\.sdocx$/i, ""), text, modifiedMs: details.modifiedMs });
+    const title = noteTitle({ title: details.title, indexTitle: source.title ?? source.name.replace(/\.sdocx$/i, ""), text, modifiedMs: details.modifiedMs });
     return {
       id: nextId++,
-      file,
+      source,
       title,
       heading: details.title.trim() || undefined,
       text,
@@ -59,7 +73,7 @@ export async function readNote(file: File): Promise<LibraryNote> {
       inkPages: details.inkPages,
       attachments,
       thumbnail: details.pageCount ? await thumbnailOf(session, bytes) : undefined,
-      searchText: `${title}\n${text}`.toLocaleLowerCase(),
+      searchText: `${source.folder}\n${title}\n${text}`.toLocaleLowerCase(),
     };
   } finally {
     raw.free();
@@ -69,7 +83,7 @@ export async function readNote(file: File): Promise<LibraryNote> {
 // Keeps one parsed note open while it is on screen.
 export async function openNote(note: LibraryNote): Promise<OpenNote> {
   await loadParser();
-  const bytes = new Uint8Array(await note.file.arrayBuffer());
+  const bytes = await note.source.bytes();
   const raw = openSession(bytes);
   const session = cachedSession(raw);
   return {

@@ -6,6 +6,7 @@ The connector (`samsung-notes-mcp`) follows [semantic versioning](https://semver
 
 ### Inkport
 
+- **Open a whole Samsung Notes for Windows library (4 Dec 2026):** drag the app's `LocalState` folder onto Inkport, or choose it, and every note opens with its Samsung Notes folder. **Export all** keeps the folders, the search finds notes by folder name, notes in the recycle bin stay out, and locked notes are named. The page shows the folder's path with a copy button on Windows. It reads the folder with the browser's older drop API, because Chrome refuses the newer one for anything under AppData.
 - **Security hardening (4 Nov 2026):**
   - **Export all** leaves out programs and scripts that a crafted note could carry.
   - Exported Markdown keeps headings and file links on one line.

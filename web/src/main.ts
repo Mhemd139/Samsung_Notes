@@ -3,9 +3,10 @@ import { buildAiPack, type AiPack } from "./aiPack";
 import { canShareFiles, downloadBlob, exportZip, noteFileName, notePdf } from "./exporters";
 import { audioType, imageType, mimeType } from "./fileTypes";
 import { formatDate, language, LANGUAGES, preferredLanguage, setLanguage, t } from "./i18n";
-import { droppedFiles, sortFiles } from "./intake";
-import { blobOf, openNote, readNote, svgUrl, type Attachment, type LibraryNote, type OpenNote } from "./library";
+import { droppedItems, pickedFolder, sortFiles, type Gathered, type LibraryFiles, type Problem } from "./intake";
+import { blobOf, fileSource, openNote, readNote, svgUrl, type Attachment, type LibraryNote, type NoteSource, type OpenNote } from "./library";
 import { loadParser } from "./parser";
+import { loadSqlite, openLibrary } from "./samsungLibrary";
 import { displayName, renderNoteText } from "./text-view";
 
 type View = "home" | "library" | "note";
@@ -44,6 +45,7 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 const ui = {
   views: { home: byId("home"), library: byId("library"), note: byId("note") } satisfies Record<View, HTMLElement>,
   fileInput: byId<HTMLInputElement>("file-input"),
+  folderInput: byId<HTMLInputElement>("folder-input"),
   grid: byId("grid"),
   search: byId<HTMLInputElement>("search"),
   noMatches: byId("no-matches"),
@@ -115,8 +117,31 @@ function show(view: View, scrollTo = 0): void {
 
 // ── Opening files ───────────────────────────────────────────────────────
 
+interface Incoming {
+  notes: NoteSource[];
+  problems: Problem[];
+}
+
 function addFiles(files: File[]): Promise<void> {
-  intake = intake.then(() => openFiles(files));
+  if (!files.length) return intake;
+  return enqueue(async () => {
+    const { notes, problems } = await sortFiles(files);
+    return { notes: notes.map(fileSource), problems };
+  });
+}
+
+function addLibrary(files: LibraryFiles): Promise<void> {
+  return enqueue(async () => openLibrary(files, await loadSqlite()));
+}
+
+function addGathered({ files, libraries }: Gathered): void {
+  if (!files.length && !libraries.length) toast(t("nothingFound"), { error: true });
+  void addFiles(files);
+  for (const library of libraries) void addLibrary(library);
+}
+
+function enqueue(gather: () => Promise<Incoming>): Promise<void> {
+  intake = intake.then(() => openNotes(gather));
   return intake;
 }
 
@@ -126,20 +151,19 @@ function shownName(name: string): string {
   return line.length > MAX_SHOWN_NAME ? `${line.slice(0, MAX_SHOWN_NAME - 1)}…` : line;
 }
 
-async function openFiles(files: File[]): Promise<void> {
-  if (!files.length) return;
+async function openNotes(gather: () => Promise<Incoming>): Promise<void> {
   try {
-    const { notes: incoming, problems } = await sortFiles(files);
+    const { notes: incoming, problems } = await gather();
     const messages = problems.map(({ name, reason }) => t(reason, { name: shownName(name) }));
     const added: LibraryNote[] = [];
     if (incoming.length) await loadParser();
-    for (const [index, file] of incoming.entries()) {
+    for (const [index, source] of incoming.entries()) {
       progress(t("opening", { done: index + 1, count: incoming.length }), index === 0);
       try {
-        added.push(await readNote(file));
+        added.push(await readNote(source));
       } catch (error) {
-        console.error(`Couldn't open ${file.name}`, error);
-        messages.push(t("cantOpen", { name: shownName(file.name) }));
+        console.error(`Couldn't open ${source.name}`, error);
+        messages.push(t("cantOpen", { name: shownName(source.name) }));
       }
       await pause();
     }
@@ -217,7 +241,12 @@ function card(note: LibraryNote): HTMLLIElement {
       "span",
       { className: "card-body" },
       el("span", { className: "card-title" }, el("bdi", {}, note.title)),
-      el("span", { className: "card-meta" }, details.filter(Boolean).join(" · ")),
+      el(
+        "span",
+        { className: "card-meta" },
+        ...(note.source.folder ? [el("bdi", {}, note.source.folder), " · "] : []),
+        details.filter(Boolean).join(" · "),
+      ),
       ...(badges.length ? [el("span", { className: "badges" }, ...badges)] : []),
     ),
   );
@@ -246,7 +275,7 @@ async function showNote(note: LibraryNote, push = true): Promise<void> {
     open = await openNote(note);
   } catch (error) {
     console.error(`Couldn't open ${note.title}`, error);
-    toast(t("cantOpen", { name: shownName(note.file.name) }), { error: true });
+    toast(t("cantOpen", { name: shownName(note.source.name) }), { error: true });
     return;
   }
   // A newer click or "Close all" happened while this note was opening.
@@ -599,6 +628,21 @@ function wireEvents(): void {
     ui.fileInput.value = "";
     void addFiles(files);
   });
+  byId("choose-folder").addEventListener("click", () => ui.folderInput.click());
+  ui.folderInput.addEventListener("change", () => {
+    const files = [...(ui.folderInput.files ?? [])];
+    ui.folderInput.value = "";
+    addGathered(pickedFolder(files));
+  });
+  byId("copy-path").addEventListener("click", () => {
+    navigator.clipboard.writeText(byId("library-path").textContent ?? "").then(
+      () => toast(t("winCopied")),
+      (error: unknown) => {
+        console.error(error);
+        toast(t("failed"), { error: true });
+      },
+    );
+  });
   ui.exportAll.addEventListener("click", () => void runAction(exportAll));
   ui.sendAll.addEventListener("click", () => void runAction(() => sendToAi(state.visible)));
   ui.send.addEventListener("click", () => void runAction(() => sendToAi([state.current!.note])));
@@ -652,7 +696,7 @@ function wireEvents(): void {
     event.preventDefault();
     dragDepth = 0;
     ui.dropOverlay.hidden = true;
-    droppedFiles(event.dataTransfer).then(addFiles, (error: unknown) => {
+    droppedItems(event.dataTransfer).then(addGathered, (error: unknown) => {
       console.error(error);
       toast(t("failed"), { error: true });
     });
@@ -694,6 +738,7 @@ async function start(): Promise<void> {
   ui.language.value = code;
   if (code !== "en") await changeLanguage(code, false);
   state.canShare = canShareFiles();
+  byId("windows-library").hidden = !/Windows/.test(navigator.userAgent);
   wireEvents();
   if ("serviceWorker" in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register("./sw.js").catch((error: unknown) => console.error("Offline support is unavailable", error));

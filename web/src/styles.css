@@ -456,14 +456,16 @@ body[data-view="note"] .topbar {
   margin-inline: auto;
 }
 
-.faq details {
+.faq details,
+.windows-library {
   margin-top: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-.faq summary {
+.faq summary,
+.windows-library summary {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -473,18 +475,21 @@ body[data-view="note"] .topbar {
   cursor: pointer;
 }
 
-.faq summary::-webkit-details-marker {
+.faq summary::-webkit-details-marker,
+.windows-library summary::-webkit-details-marker {
   display: none;
 }
 
-.faq summary::after {
+.faq summary::after,
+.windows-library summary::after {
   content: "+";
   color: var(--muted);
   font-size: 1.3rem;
   line-height: 1;
 }
 
-.faq details[open] summary::after {
+.faq details[open] summary::after,
+.windows-library[open] summary::after {
   content: "–";
 }
 
@@ -495,6 +500,44 @@ body[data-view="note"] .topbar {
 
 .faq details a {
   font-weight: 650;
+}
+
+.windows-library {
+  max-width: 620px;
+  margin: 16px auto 0;
+  text-align: start;
+}
+
+.windows-library ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 40px 20px;
+}
+
+.windows-library .path-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.windows-library code {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.windows-library .link-button {
+  margin: 10px 14px 0;
+}
+
+.windows-library .hint {
+  padding: 4px 20px 18px;
 }
 
 /* Library */

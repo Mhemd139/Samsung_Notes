@@ -11,6 +11,7 @@ import { displayName } from "./text-view";
 // Short enough that "Downloads\export\<note>\<note>.pdf" stays under Windows' 260-character path limit when unzipped.
 const NAME_BYTES = 80;
 const EXTENSION_BYTES = 12;
+const FOLDER_BYTES = 30;
 const FILES_DIR = "files";
 const EARLIEST_ZIP_DATE = Date.UTC(1980, 0, 2);
 const encoder = new TextEncoder();
@@ -56,12 +57,14 @@ export async function exportZip(notes: LibraryNote[], onNote: Progress): Promise
     if (error) throw error;
     chunks.push(chunk);
   });
-  const folders = new Set<string>();
+  const used = new Set<string>();
   const failed: string[] = [];
   for (const [index, note] of notes.entries()) {
     onNote(index + 1, notes.length);
     try {
-      addNote(zip, note, await noteEntries(note, uniqueName(noteFileName(note), "", folders)));
+      const dir = folderPath(note.source.folder);
+      const path = uniqueName(dir + noteFileName(note), "", used);
+      addNote(zip, note, await noteEntries(note, path, path.slice(dir.length)));
     } catch (error) {
       console.error(`Couldn't export “${note.title}”`, error);
       failed.push(note.title);
@@ -77,20 +80,24 @@ interface Entry {
   compress?: boolean;
 }
 
+// Samsung Notes folders become ZIP folders with names shorter than notes', to keep unzipped paths near Windows' 260-character limit.
+export const folderPath = (folder: string): string =>
+  folder ? folder.split("/").map((name) => `${cleanName(name, FOLDER_BYTES) || "Folder"}/`).join("") : "";
+
 // Builds every file of one note before any is added, so a failure leaves no half-written folder in the ZIP.
-async function noteEntries(note: LibraryNote, folder: string): Promise<Entry[]> {
+async function noteEntries(note: LibraryNote, path: string, base: string): Promise<Entry[]> {
   const open = await openNote(note);
   try {
     const names = new Set<string>();
     const files = note.attachments.filter(({ name }) => !isRunnable(name)).map(({ name }) => ({ name, path: `${FILES_DIR}/${attachmentFileName(name, names)}` }));
-    const pdf = open.pageCount ? `${folder}.pdf` : undefined;
+    const pdf = open.pageCount ? `${base}.pdf` : undefined;
     const entries: Entry[] = [
-      { path: `${folder}/${folder}.md`, data: encoder.encode(noteMarkdown({ ...note, pdf, files })), compress: true },
-      ...(pdf ? [{ path: `${folder}/${pdf}`, data: await pdfOf(note, open) }] : []),
+      { path: `${path}/${base}.md`, data: encoder.encode(noteMarkdown({ ...note, pdf, files })), compress: true },
+      ...(pdf ? [{ path: `${path}/${pdf}`, data: await pdfOf(note, open) }] : []),
     ];
     for (const file of files) {
       const data = open.attachment(file.name);
-      if (data) entries.push({ path: `${folder}/${file.path}`, data });
+      if (data) entries.push({ path: `${path}/${file.path}`, data });
     }
     return entries;
   } finally {

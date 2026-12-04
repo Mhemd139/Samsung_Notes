@@ -1,10 +1,13 @@
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
+import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import { layout, MAX_FILES, packText } from "../src/aiPack";
-import { attachmentFileName } from "../src/exporters";
-import { sortFiles } from "../src/intake";
+import { attachmentFileName, folderPath } from "../src/exporters";
+import { pickedFolder, sortFiles, type LibraryFiles } from "../src/intake";
 import { LANGUAGES, matchLanguage } from "../src/i18n";
+import { openLibrary } from "../src/samsungLibrary";
 import { fixtureBytes } from "../../test/helpers.js";
+import { localStateFiles, type FixtureNote } from "../../test/windowsFixture.js";
 
 const locales = import.meta.glob<{ default: Record<string, string> }>("../src/locales/*.ts", { eager: true });
 const english = locales["../src/locales/en.ts"]!.default;
@@ -80,6 +83,83 @@ describe("attachmentFileName", () => {
     expect(attachmentFileName("3@Scan.JPG", used)).toBe("Scan (3).jpg");
     expect(attachmentFileName("4@recording", used)).toBe("recording");
     expect(attachmentFileName("5@a/b:c?.png", used)).toBe("a_b_c_.png");
+  });
+});
+
+describe("folderPath", () => {
+  it("turns Samsung Notes folders into safe, short ZIP folders", () => {
+    expect(folderPath("")).toBe("");
+    expect(folderPath("Work/Ideas")).toBe("Work/Ideas/");
+    expect(folderPath("../..")).toBe("Folder/Folder/");
+    expect(new TextEncoder().encode(folderPath("ש".repeat(40))).length).toBeLessThanOrEqual(31);
+  });
+});
+
+describe("Samsung Notes for Windows library", () => {
+  const FOLDERS = [
+    { uuid: "root_container", name: "Default" },
+    { uuid: "f-work", parent: "root_container", name: "Work" },
+    { uuid: "f-ideas", parent: "f-work", name: "Ideas" },
+  ];
+  const NOTES: FixtureNote[] = [
+    { uuid: "n-plain", fixture: "01-basic-formatting.sdocx", title: "Plain", folderId: "f-ideas" },
+    { uuid: "n-loose", fixture: "02-shapes-and-dot-calibration.sdocx" },
+    { uuid: "n-locked", fixture: "03-image-placement.sdocx", title: "Diary", locked: true },
+    { uuid: "n-bin", fixture: "04-marker4-highlighter.sdocx", title: "Old", deleted: true },
+    { uuid: "n-unlisted", fixture: "01-basic-formatting.sdocx", indexed: false },
+  ];
+  const asFiles = (entries: Record<string, Uint8Array>): LibraryFiles =>
+    new Map(Object.entries(entries).map(([path, data]) => [path, new File([data as BlobPart], path.slice(path.lastIndexOf("/") + 1))]));
+  const library = async (extra: Record<string, Uint8Array> = {}) => asFiles({ ...(await localStateFiles(NOTES, FOLDERS)), ...extra });
+  const withoutFolders = (zip: Uint8Array) => Object.entries(unzipSync(zip)).filter(([name]) => !name.endsWith("/"));
+  const chosen = (path: string) => Object.defineProperty(new File(["x"], path.slice(path.lastIndexOf("/") + 1)), "webkitRelativePath", { value: path });
+
+  it("opens live notes in their folders, names locked ones, and leaves out the recycle bin and unlisted folders", async () => {
+    const { notes, problems } = await openLibrary(await library(), await initSqlJs());
+    expect(notes.map(({ name, folder }) => [name, folder]).sort()).toEqual([
+      ["Plain", "Work/Ideas"],
+      ["n-loose", ""],
+    ]);
+    expect(problems).toEqual([{ name: "Diary", reason: "locked" }]);
+  });
+
+  it("rebuilds each note folder into the note it came from", async () => {
+    const { notes } = await openLibrary(await library(), await initSqlJs());
+    const plain = notes.find((note) => note.name === "Plain")!;
+    expect(withoutFolders(await plain.bytes())).toEqual(withoutFolders(fixtureBytes("01-basic-formatting.sdocx")));
+  });
+
+  it("waits while Samsung Notes still has unsaved index changes", async () => {
+    const opened = await openLibrary(await library({ "Storage.sqlite-wal": new Uint8Array([1]) }), await initSqlJs());
+    expect(opened).toEqual({ notes: [], problems: [{ name: "", reason: "libraryBusy" }] });
+  });
+
+  it("says so when the library has no notes yet", async () => {
+    const opened = await openLibrary(asFiles(await localStateFiles([], [])), await initSqlJs());
+    expect(opened).toEqual({ notes: [], problems: [{ name: "", reason: "emptyLibrary" }] });
+  });
+
+  it("finds every library in a chosen folder, even one above it, and keeps only the index and notes", () => {
+    const top = "SamsungNotes_x";
+    const picked = pickedFolder([
+      chosen(`${top}/LocalState/Storage.sqlite`),
+      chosen(`${top}/LocalState/wdoc/n1/note.note`),
+      chosen(`${top}/LocalState/RendererCache/page.bin`),
+      chosen(`${top}/AC/Temp/x.sdocx`),
+      chosen(`${top}/Backup/Storage.sqlite`),
+      chosen(`${top}/Backup/wdoc/n2/note.note`),
+    ]);
+    expect(picked.files).toEqual([]);
+    expect(picked.libraries.map((library) => [...library.keys()].sort())).toEqual([
+      ["Storage.sqlite", "wdoc/n1/note.note"],
+      ["Storage.sqlite", "wdoc/n2/note.note"],
+    ]);
+  });
+
+  it("opens the notes of a chosen folder that isn't a library", () => {
+    const picked = pickedFolder([chosen("Notes/a.sdocx"), chosen("Notes/readme.txt"), chosen("Notes/old/b.zip")]);
+    expect(picked.files.map((file) => file.name)).toEqual(["a.sdocx", "b.zip"]);
+    expect(picked.libraries).toEqual([]);
   });
 });
 

@@ -82,6 +82,22 @@
             <p class="hint" data-i18n="dropHint">or drop .sdocx files, a folder or a .zip here</p>
             <button id="samples" class="link-button" type="button" data-i18n="trySample">No notes at hand? Try the samples</button>
           </div>
+          <details id="windows-library" class="windows-library" hidden>
+            <summary data-i18n="winSummary">Samsung Notes on Windows? Open all your notes at once</summary>
+            <ol>
+              <li>
+                <span data-i18n="winStep1">Close Samsung Notes, then copy this folder's path:</span>
+                <span class="path-row">
+                  <code id="library-path" dir="ltr">%LOCALAPPDATA%\Packages\SAMSUNGELECTRONICSCoLtd.SamsungNotes_wyx1vj98g3asy</code>
+                  <button id="copy-path" class="button small" type="button" data-i18n="winCopy">Copy path</button>
+                </span>
+              </li>
+              <li data-i18n="winStep2">Paste it into File Explorer's address bar and press Enter.</li>
+              <li data-i18n="winStep3">Drag the LocalState folder onto this page. Your folders and dates come along.</li>
+            </ol>
+            <button id="choose-folder" class="link-button" type="button" data-i18n="winChoose">Or choose the LocalState folder</button>
+            <p class="hint" data-i18n="winUpload">If your browser asks to upload the files, nothing leaves this device: it only lets Inkport read them.</p>
+          </details>
           <p class="privacy">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
             <span data-i18n="privacy">Private by design: your notes are opened on this device and never uploaded.</span>
@@ -236,6 +252,7 @@
     </footer>
 
     <input id="file-input" type="file" multiple hidden />
+    <input id="folder-input" type="file" webkitdirectory hidden />
     <div id="status" class="visually-hidden" role="status" aria-live="polite"></div>
     <div id="alert" class="visually-hidden" role="alert"></div>
     <div id="drop-overlay" class="drop-overlay" hidden>
