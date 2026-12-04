@@ -17,3 +17,6 @@ export function loadParser(): Promise<void> {
 export type Session = DocumentSession;
 
 export const openSession = (bytes: Uint8Array): Session => new DocumentSession(bytes);
+
+// The parser's own words for a locked note: any other failure must not tell people to unlock it.
+export const isLockedError = (error: unknown): boolean => error instanceof Error && error.message.includes("protected Samsung Notes document");

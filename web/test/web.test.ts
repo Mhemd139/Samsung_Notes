@@ -5,7 +5,9 @@ import { layout, MAX_FILES, packText } from "../src/aiPack";
 import { attachmentFileName, folderPath } from "../src/exporters";
 import { pickedFolder, sortFiles, type LibraryFiles } from "../src/intake";
 import { LANGUAGES, matchLanguage } from "../src/i18n";
+import { isLockedError } from "../src/parser";
 import { openLibrary } from "../src/samsungLibrary";
+import { inspectNote } from "../../src/sdocx.js";
 import { fixtureBytes } from "../../test/helpers.js";
 import { localStateFiles, type FixtureNote } from "../../test/windowsFixture.js";
 
@@ -36,6 +38,9 @@ describe("translations", () => {
   });
 });
 
+// What a note locked in Samsung Notes looks like to the parser: encrypted, with Samsung's marker at the end.
+const LOCKED_NOTE = "encrypted payload Document for S-Pen SDK";
+
 describe("sortFiles", () => {
   const note = (name: string) => new File([fixtureBytes("01-basic-formatting.sdocx") as BlobPart], name);
 
@@ -61,13 +66,28 @@ describe("sortFiles", () => {
       new File(["hello"], "notes.txt"),
       new File(["old"], "lecture.snb"),
       new File([zipSync({ "x.txt": new Uint8Array([1]) }) as BlobPart], "photos.zip"),
+      new File([LOCKED_NOTE], "Diary.sdocx"),
     ]);
     expect(notes).toEqual([]);
     expect(problems).toEqual([
       { name: "notes.txt", reason: "notNote" },
       { name: "lecture.snb", reason: "oldFormat" },
       { name: "photos.zip", reason: "notNote" },
+      { name: "Diary.sdocx", reason: "locked" },
     ]);
+  });
+
+  it("tells a locked note from a damaged one by the parser's own error", () => {
+    const failure = (bytes: Uint8Array) => {
+      try {
+        inspectNote(bytes);
+      } catch (error) {
+        return error;
+      }
+      throw new Error("The parser opened it.");
+    };
+    expect(isLockedError(failure(new TextEncoder().encode(LOCKED_NOTE)))).toBe(true);
+    expect(isLockedError(failure(zipSync({ "note.note": new Uint8Array([1]) })))).toBe(false);
   });
 });
 

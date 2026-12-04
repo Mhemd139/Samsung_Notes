@@ -5,7 +5,7 @@ import { audioType, imageType, mimeType } from "./fileTypes";
 import { formatDate, language, LANGUAGES, preferredLanguage, setLanguage, t } from "./i18n";
 import { droppedItems, pickedFolder, sortFiles, type Gathered, type LibraryFiles, type Problem } from "./intake";
 import { blobOf, fileSource, openNote, readNote, svgUrl, type Attachment, type LibraryNote, type NoteSource, type OpenNote } from "./library";
-import { loadParser } from "./parser";
+import { isLockedError, loadParser } from "./parser";
 import { loadSqlite, openLibrary } from "./samsungLibrary";
 import { displayName, renderNoteText } from "./text-view";
 
@@ -163,7 +163,7 @@ async function openNotes(gather: () => Promise<Incoming>): Promise<void> {
         added.push(await readNote(source));
       } catch (error) {
         console.error(`Couldn't open ${source.name}`, error);
-        messages.push(t("cantOpen", { name: shownName(source.name) }));
+        messages.push(t(isLockedError(error) ? "locked" : "cantOpen", { name: shownName(source.name) }));
       }
       await pause();
     }

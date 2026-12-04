@@ -15,6 +15,8 @@ const NOTE_FILE = /\.sdocx$/i;
 const OPENABLE_IN_FOLDER = /\.(sdocx|zip)$/i;
 const OLD_FORMAT = /\.(sdoc|snb|spd)$/i;
 const NOTE_ENTRY = "note.note";
+const LOCKED_MARKER = "Document for S-Pen SDK";
+const LOCKED_TAIL_BYTES = 4096;
 
 // Decides by content, not by name: phones often share a note without its extension, or many notes as one zip.
 export async function sortFiles(files: File[]): Promise<Intake> {
@@ -33,7 +35,8 @@ export async function sortFiles(files: File[]): Promise<Intake> {
 // One damaged zip names itself as a problem instead of stopping the rest of the batch.
 async function sortFile(file: File, intake: Intake): Promise<void> {
   if (!(await startsWithZip(file))) {
-    intake.problems.push({ name: file.name, reason: OLD_FORMAT.test(file.name) ? "oldFormat" : "notNote" });
+    const reason = (await isLockedNote(file)) ? "locked" : OLD_FORMAT.test(file.name) ? "oldFormat" : "notNote";
+    intake.problems.push({ name: file.name, reason });
     return;
   }
   if (NOTE_FILE.test(file.name)) {
@@ -48,6 +51,12 @@ async function sortFile(file: File, intake: Intake): Promise<void> {
 async function startsWithZip(file: File): Promise<boolean> {
   const head = new Uint8Array(await file.slice(0, ZIP_MAGIC.length).arrayBuffer());
   return ZIP_MAGIC.every((byte, i) => head[i] === byte);
+}
+
+// Samsung Notes encrypts a locked note, so it is no zip, and marks its last bytes; the parser checks the same marker.
+async function isLockedNote(file: File): Promise<boolean> {
+  const tail = await file.slice(-LOCKED_TAIL_BYTES).arrayBuffer();
+  return new TextDecoder("latin1").decode(tail).includes(LOCKED_MARKER);
 }
 
 async function openZip(file: File): Promise<File[]> {
